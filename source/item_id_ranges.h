@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cctype>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,11 +14,20 @@ struct ItemIdRange {
 };
 
 inline bool parseItemId(const std::string& value, uint16_t& id) {
-	if (value.empty()) {
+	auto first = value.begin();
+	auto last = value.end();
+	while (first != last && std::isspace(static_cast<unsigned char>(*first))) {
+		++first;
+	}
+	while (first != last && std::isspace(static_cast<unsigned char>(*(last - 1)))) {
+		--last;
+	}
+	if (first == last) {
 		return false;
 	}
 	uint32_t number = 0;
-	for (char ch : value) {
+	for (auto it = first; it != last; ++it) {
+		char ch = *it;
 		if (ch < '0' || ch > '9') {
 			return false;
 		}

@@ -145,17 +145,43 @@
 		<border align="inner" to="ice" id="48"/>
 	</brush>
 
-	<brush name="walkable sea" type="ground" server_lookid="4608" z-order="6000">
+	<brush name="walkable sea" type="ground" server_lookid="4820" z-order="6000">
 		<item id="4820" chance="3"/>
 		<item id="4821" chance="1"/>
 		<item id="4822" chance="1"/>
 		<item id="4823" chance="1"/>
 		<item id="4824" chance="1"/>
 		<item id="4825" chance="1"/>
+		<item id="7943" chance="0"/>
+		<item id="7944" chance="0"/>
+		<item id="7945" chance="0"/>
+		<item id="7946" chance="0"/>
+		<item id="7947" chance="0"/>
+		<item id="7948" chance="0"/>
+		<item id="7949" chance="0"/>
+		<item id="7950" chance="0"/>
+		<item id="7951" chance="0"/>
+		<item id="7952" chance="0"/>
+		<item id="7953" chance="0"/>
+		<item id="7954" chance="0"/>
+		<!-- These ground transitions depict sand; unsupported shore shapes remain water. -->
+		<swimming_edges
+			n="7945"
+			e="7944"
+			s="7943"
+			w="7946"
+			cnw="7947"
+			cne="7948"
+			csw="7949"
+			cse="7950"
+			dnw="7951"
+			dne="7952"
+			dsw="7953"
+			dse="7954"/>
 
 		<friend name="sea"/>
 
-		<border align="outer" id="5"/>
+		<border align="outer" id="0"/>
 		<border align="inner" to="ice" id="48"/>
 	</brush>
 

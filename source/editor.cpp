@@ -178,7 +178,7 @@ void Editor::addAction(Action* action, int stacking_delay) {
 	g_gui.UpdateMenus();
 }
 
-void Editor::repairHouseDoorIDs() {
+void Editor::repairHouseDoorIDs(bool allDoors) {
 	struct DoorReference {
 		Position position;
 		size_t itemIndex;
@@ -198,7 +198,7 @@ void Editor::repairHouseDoorIDs() {
 				continue;
 			}
 			DoorType type = door->getDoorType();
-			doors.push_back({tile->getPosition(), i, {tile->getHouseID(), door->getDoorID(), type == WALL_WINDOW || type == WALL_HATCH_WINDOW}});
+			doors.push_back({tile->getPosition(), i, {tile->getHouseID(), door->getDoorID(), allDoors || type == WALL_WINDOW || type == WALL_HATCH_WINDOW}});
 		}
 	}
 
@@ -213,7 +213,7 @@ void Editor::repairHouseDoorIDs() {
 
 	std::vector<uint8_t> planned;
 	if (!planHouseDoorIDs(entries, planned)) {
-		g_gui.PopupDialog("House Door IDs", "At least one house has no free Door IDs. Its IDs were not changed; the map will be saved as it is.", wxOK);
+		g_gui.PopupDialog("House Door IDs", allDoors ? "At least one house has no free Door IDs. No IDs were changed." : "At least one house has no free Door IDs. Its IDs were not changed; the map will be saved as it is.", wxOK);
 		return;
 	}
 
@@ -224,11 +224,6 @@ void Editor::repairHouseDoorIDs() {
 		}
 	}
 	if (changed == 0) {
-		return;
-	}
-
-	wxString message = wxString::Format("Found %llu duplicate Door IDs or windows without an ID. Assign unused IDs before saving?\n\nChanging a Door ID can affect existing house access lists. Unique IDs and Action IDs will not be changed.", static_cast<unsigned long long>(changed));
-	if (g_gui.PopupDialog("House Door IDs", message, wxYES | wxNO) != wxID_YES) {
 		return;
 	}
 

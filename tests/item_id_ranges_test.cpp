@@ -23,7 +23,13 @@ int main() {
 	check(parseItemIdRanges("", "100;200", "102;201", ranges) && ranges.size() == 2 &&
 		ranges[0].last == 102 && ranges[1].first == 200 && ranges[1].last == 201,
 		"paired fromid/toid lists");
-	for (const std::string& invalid : {"", "0", "65536", "1-", "1;", "1;;2", "1x", "1-2-3"}) {
+	check(parseItemIdRanges(" 100 ; \t101 - 102 \r\n", "", "", ranges) && ranges.size() == 2 &&
+		ranges[0].first == 100 && ranges[1].first == 101 && ranges[1].last == 102,
+		"whitespace around IDs and range endpoints");
+	check(parseItemIdRanges("", " 10 ; 20 ", " 11 ; 21 ", ranges) && ranges.size() == 2 &&
+		ranges[0].first == 10 && ranges[0].last == 11 && ranges[1].first == 20 && ranges[1].last == 21,
+		"whitespace around paired range endpoints");
+	for (const std::string& invalid : {"", "  ", "0", " 0 ", "65536", " -1 ", "1-", "1;", "1;;2", "1x", "1 2", "1-2-3"}) {
 		check(!parseItemIdRanges(invalid, "", "", ranges), "reject invalid IDs: " + invalid);
 	}
 	check(!parseItemIdRanges("", "1;2", "3", ranges), "reject mismatched fromid/toid lists");

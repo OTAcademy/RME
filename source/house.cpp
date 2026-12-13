@@ -159,6 +159,9 @@ void House::removeTile(Tile* tile) {
 uint8_t House::getEmptyDoorID(const Tile* pendingTile) const {
 	std::set<uint8_t> taken;
 	for (PositionList::const_iterator tile_iter = tiles.begin(); tile_iter != tiles.end(); ++tile_iter) {
+		if (pendingTile && *tile_iter == pendingTile->getPosition()) {
+			continue;
+		}
 		if (const Tile* tile = map->getTile(*tile_iter)) {
 			for (ItemVector::const_iterator item_iter = tile->items.begin(); item_iter != tile->items.end(); ++item_iter) {
 				if (Door* door = dynamic_cast<Door*>(*item_iter)) {

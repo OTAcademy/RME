@@ -92,6 +92,7 @@ void HouseBrush::draw(BaseMap* map, Tile* tile, void* parameter) {
 				if (door->getDoorID() == 0 || (old_house_id != 0 && old_house_id != draw_house->getID())) {
 					Map* real_map = dynamic_cast<Map*>(map);
 					if (real_map) {
+						door->setDoorID(0);
 						uint8_t doorId = draw_house->getEmptyDoorID(tile);
 						if (doorId == 0 && door->supportsHouseDoorID()) {
 							g_gui.PopupDialog("Error", "This house has no free Door IDs. The item was left without one.", wxOK);
