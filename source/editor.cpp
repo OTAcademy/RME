@@ -227,6 +227,10 @@ void Editor::repairHouseDoorIDs(bool allDoors) {
 		return;
 	}
 
+	if (g_gui.PopupDialog("House Door IDs", "Doors and windows in the same house need distinct Door IDs so their access lists work correctly. Duplicates can result from copying map areas.\n\nRepairing IDs can affect existing access lists; review them after the repair.\n\nRepair the IDs now?", wxYES | wxNO | wxNO_DEFAULT | wxICON_WARNING) != wxID_YES) {
+		return;
+	}
+
 	std::map<Position, Tile*> changedTiles;
 	for (size_t i = 0; i < doors.size(); ++i) {
 		if (doors[i].entry.doorId == planned[i]) {
@@ -937,9 +941,9 @@ void Editor::randomizeSelection() {
 
 	Action* action = actionQueue->createAction(ACTION_RANDOMIZE);
 	for (Tile* tile : selection) {
-		Tile* newTile = tile->deepCopy(map);
-		GroundBrush* groundBrush = newTile->getGroundBrush();
-		if (groundBrush && groundBrush->isReRandomizable()) {
+		GroundBrush* groundBrush = tile->getGroundBrush();
+		if (groundBrush && groundBrush->isReRandomizable() && (!tile->ground || !groundBrush->isSwimmingEdge(tile->ground->getID()))) {
+			Tile* newTile = tile->deepCopy(map);
 			groundBrush->draw(&map, newTile, nullptr);
 
 			Item* oldGround = tile->ground;
@@ -971,7 +975,7 @@ void Editor::randomizeMap(bool showdialog) {
 		ASSERT(tile);
 
 		GroundBrush* groundBrush = tile->getGroundBrush();
-		if (groundBrush) {
+		if (groundBrush && (!tile->ground || !groundBrush->isSwimmingEdge(tile->ground->getID()))) {
 			Item* oldGround = tile->ground;
 
 			uint16_t actionId, uniqueId;

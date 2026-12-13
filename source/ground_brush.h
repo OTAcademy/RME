@@ -56,6 +56,7 @@ public:
 	bool isReRandomizable() const {
 		return randomize;
 	}
+	bool isSwimmingEdge(uint16_t id) const;
 
 	bool hasOuterZilchBorder() const {
 		return has_zilch_outer_border || optional_border;

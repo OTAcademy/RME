@@ -145,6 +145,10 @@ GroundBrush::~GroundBrush() {
 	borders.clear();
 }
 
+bool GroundBrush::isSwimmingEdge(uint16_t id) const {
+	return id != 0 && std::find(swimming_edges.begin(), swimming_edges.end(), id) != swimming_edges.end();
+}
+
 bool GroundBrush::load(pugi::xml_node node, wxArrayString& warnings) {
 	pugi::xml_attribute attribute;
 	if ((attribute = node.attribute("lookid"))) {

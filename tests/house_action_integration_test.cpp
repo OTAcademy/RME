@@ -3,6 +3,7 @@
 #include "complexitem.h"
 #include "copybuffer.h"
 #include "editor.h"
+#include "ground_brush.h"
 #include "gui.h"
 #include "house.h"
 #include "house_brush.h"
@@ -154,8 +155,15 @@ void testUndoRedoAfterSave(Editor& editor, const wxString& fixtureDirectory) {
 	FileName saveFile(fixtureDirectory + wxFILE_SEP_PATH + "repair.otbm");
 	dialogResponses.clear();
 	dialogCount = 0;
+	dialogResponses = {wxID_NO};
 	editor.saveMap(saveFile, false);
-	check(dialogCount == 0, "save repairs duplicate IDs without prompting");
+	check(dialogCount == 1 && dialogResponses.empty() && editor.actionQueue->getSize() == 0 &&
+		static_cast<Door*>(map.getTile(20, 20, 7)->items.front())->getDoorID() == 1 && saveFile.FileExists() && !map.hasChanged(),
+		"declining save-time repair keeps original IDs and saves without creating an action");
+	dialogCount = 0;
+	dialogResponses = {wxID_YES};
+	editor.saveMap(saveFile, false);
+	check(dialogCount == 1 && dialogResponses.empty(), "accepting save-time repair confirms the warning");
 	check(editor.actionQueue->getSize() == 1, "save-time repair creates one undoable action");
 	check(saveFile.FileExists() && !map.hasChanged(), "save writes the repaired fixture and clears the changed flag");
 	check(static_cast<Door*>(map.getTile(20, 20, 7)->items.front())->getDoorID() == 2,
@@ -164,17 +172,25 @@ void testUndoRedoAfterSave(Editor& editor, const wxString& fixtureDirectory) {
 	check(map.hasChanged(), "undo after save marks map changed");
 	check(static_cast<Door*>(map.getTile(20, 20, 7)->items.front())->getDoorID() == 1,
 		"undo restores the original door ID");
+	dialogCount = 0;
+	dialogResponses = {wxID_NO};
+	editor.saveMap(saveFile, false);
+	check(dialogCount == 1 && dialogResponses.empty() && editor.actionQueue->canRedo() && !map.hasChanged() &&
+		static_cast<Door*>(map.getTile(20, 20, 7)->items.front())->getDoorID() == 1,
+		"declining repair after undo saves original IDs and preserves redo");
 	editor.actionQueue->redo();
-	check(static_cast<Door*>(map.getTile(20, 20, 7)->items.front())->getDoorID() == 2,
+	check(map.hasChanged() && static_cast<Door*>(map.getTile(20, 20, 7)->items.front())->getDoorID() == 2,
 		"redo restores the repaired door ID");
 
 	addHouseTile(map, *house, 22, 20, 0);
 	editor.actionQueue->clear();
 	map.clearChanges();
 	dialogCount = 0;
+	dialogResponses = {wxID_YES};
 	editor.repairHouseDoorIDs(true);
-	check(dialogCount == 0 && static_cast<Door*>(map.getTile(22, 20, 7)->items.front())->getDoorID() == 3,
-		"global repair silently assigns a missing normal door ID");
+	check(dialogCount == 1 && dialogResponses.empty() && static_cast<Door*>(map.getTile(22, 20, 7)->items.front())->getDoorID() == 3,
+		"global repair explains and assigns a missing normal door ID");
+	dialogCount = 0;
 	editor.saveMap(saveFile, false);
 	check(dialogCount == 0 && !map.hasChanged(), "save clears changes after global repair");
 	editor.actionQueue->undo();
@@ -187,6 +203,67 @@ void testUndoRedoAfterSave(Editor& editor, const wxString& fixtureDirectory) {
 	editor.actionQueue->redo();
 	check(map.hasChanged() && static_cast<Door*>(map.getTile(22, 20, 7)->items.front())->getDoorID() == 3,
 		"redo after save marks the map changed and restores the repaired ID");
+}
+
+void testSwimmingRandomization() {
+	GroundBrush brush;
+	pugi::xml_document document;
+	pugi::xml_node node = document.append_child("brush");
+	const uint16_t waterIds[] = {4820, 4821};
+	for (uint16_t id : waterIds) {
+		ItemType* type = new ItemType();
+		type->id = id;
+		type->group = ITEM_GROUP_GROUND;
+		g_items.items.set(id, type);
+		pugi::xml_node item = node.append_child("item");
+		item.append_attribute("id") = id;
+		item.append_attribute("chance") = id == 4820 ? 100 : 0;
+	}
+	for (uint16_t id = 7943; id <= 7954; ++id) {
+		ItemType* type = new ItemType();
+		type->id = id;
+		type->group = ITEM_GROUP_GROUND;
+		g_items.items.set(id, type);
+		pugi::xml_node item = node.append_child("item");
+		item.append_attribute("id") = id;
+		item.append_attribute("chance") = 0;
+	}
+	pugi::xml_node edges = node.append_child("swimming_edges");
+	const char* names[] = {"n", "e", "s", "w", "cnw", "cne", "csw", "cse", "dnw", "dne", "dsw", "dse"};
+	for (size_t i = 0; i < 12; ++i) {
+		edges.append_attribute(names[i]) = static_cast<unsigned int>(7943 + i);
+	}
+	wxArrayString warnings;
+	if (!brush.load(node, warnings)) {
+		check(false, "load swimming brush fixture");
+		return;
+	}
+	{
+		CopyBuffer buffer;
+		Editor editor(buffer, static_cast<LiveClient*>(nullptr));
+		for (uint16_t id = 7943; id <= 7954; ++id) {
+			Tile* tile = editor.map.createTile(400 + id - 7943, 400, 7);
+			tile->addItem(Item::Create(id));
+			editor.selection.addInternal(tile);
+		}
+		Tile* water = editor.map.createTile(420, 400, 7);
+		water->addItem(Item::Create(4821));
+		editor.selection.addInternal(water);
+		editor.randomizeSelection();
+		for (uint16_t id = 7943; id <= 7954; ++id) {
+			check(editor.map.getTile(400 + id - 7943, 400, 7)->ground->getID() == id, "selection preserves each swimming edge");
+		}
+		check(editor.map.getTile(420, 400, 7)->ground->getID() == 4820, "selection still randomizes ordinary swimming water");
+		editor.selection.clear();
+		editor.map.getTile(420, 400, 7)->addItem(Item::Create(4821));
+		editor.randomizeMap(false);
+		for (uint16_t id = 7943; id <= 7954; ++id) {
+			check(editor.map.getTile(400 + id - 7943, 400, 7)->ground->getID() == id, "map randomization preserves each swimming edge");
+		}
+		check(editor.map.getTile(420, 400, 7)->ground->getID() == 4820, "map randomization still changes ordinary swimming water");
+	}
+	for (uint16_t id : waterIds) g_items[id].brush = nullptr;
+	for (uint16_t id = 7943; id <= 7954; ++id) g_items[id].brush = nullptr;
 }
 
 void testGlobalRepair(Editor& editor) {
@@ -204,8 +281,21 @@ void testGlobalRepair(Editor& editor) {
 
 	dialogResponses.clear();
 	dialogCount = 0;
+	dialogResponses = {wxID_NO};
 	editor.repairHouseDoorIDs(true);
-	check(dialogCount == 0 && editor.actionQueue->getSize() == 1 && map.hasChanged() &&
+	check(dialogCount == 1 && dialogResponses.empty() && editor.actionQueue->getSize() == 0 && !map.hasChanged() &&
+		static_cast<Door*>(map.getTile(31, 30, 7)->items.front())->getDoorID() == 1 &&
+		static_cast<Door*>(map.getTile(35, 30, 7)->items.front())->getDoorID() == 0,
+		"declining global repair keeps all IDs unchanged without creating an action");
+	dialogCount = 0;
+	dialogResponses = {wxID_CANCEL};
+	editor.repairHouseDoorIDs(true);
+	check(dialogCount == 1 && dialogResponses.empty() && editor.actionQueue->getSize() == 0 && !map.hasChanged(),
+		"closing the confirmation does not repair IDs");
+	dialogCount = 0;
+	dialogResponses = {wxID_YES};
+	editor.repairHouseDoorIDs(true);
+	check(dialogCount == 1 && dialogResponses.empty() && editor.actionQueue->getSize() == 1 && map.hasChanged() &&
 		static_cast<Door*>(map.getTile(31, 30, 7)->items.front())->getDoorID() == 2 &&
 		static_cast<Door*>(map.getTile(32, 30, 7)->items.front())->getDoorID() == 3 &&
 		static_cast<Door*>(map.getTile(34, 30, 7)->items.front())->getDoorID() == 1 &&
@@ -247,7 +337,9 @@ void testGlobalRepair(Editor& editor) {
 
 long rmeTestPopupDialog(const wxString& title, const wxString& text, long style) {
 	++dialogCount;
-	if (title != "House Door IDs" || !text.Contains("no free Door IDs") || style != wxOK || dialogResponses.empty()) {
+	const bool exhaustion = text.Contains("no free Door IDs") && style == wxOK;
+	const bool warning = text.Contains("same house") && text.Contains("copying") && text.Contains("access lists") && style == (wxYES | wxNO | wxNO_DEFAULT | wxICON_WARNING);
+	if (title != "House Door IDs" || (!exhaustion && !warning) || dialogResponses.empty()) {
 		std::cerr << "FAIL: unexpected dialog in headless test\n";
 		++failures;
 		return wxID_CANCEL;
@@ -284,6 +376,7 @@ int main() {
 		editor.actionQueue = new ActionQueue(editor);
 		testHouseAllocation();
 		testMoveHouse();
+		testSwimmingRandomization();
 		testUndoRedoAfterSave(editor, fixtureDirectory);
 		testGlobalRepair(editor);
 	}
