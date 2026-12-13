@@ -21,6 +21,10 @@
 #include "settings.h"
 #include "items.h"
 #include "basemap.h"
+#include "complexitem.h"
+#include "gui.h"
+#include "house.h"
+#include "map.h"
 
 //=============================================================================
 // RAW brush
@@ -97,5 +101,21 @@ void RAWBrush::draw(BaseMap* map, Tile* tile, void* parameter) {
 			}
 		}
 	}
-	tile->addItem(Item::Create(itemtype->id));
+	Item* item = Item::Create(itemtype->id);
+	if (g_settings.getInteger(Config::AUTO_ASSIGN_DOORID) && tile->isHouseTile()) {
+		Map* real_map = dynamic_cast<Map*>(map);
+		Door* door = dynamic_cast<Door*>(item);
+		if (real_map && door && door->supportsHouseDoorID()) {
+			House* house = real_map->houses.getHouse(tile->getHouseID());
+			if (house) {
+				uint8_t doorId = house->getEmptyDoorID(tile);
+				if (doorId == 0) {
+					g_gui.PopupDialog("Error", "This house has no free Door IDs. The item was placed without one.", wxOK);
+				} else {
+					door->setDoorID(doorId);
+				}
+			}
+		}
+	}
+	tile->addItem(item);
 }

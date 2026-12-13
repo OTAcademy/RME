@@ -525,7 +525,7 @@ Action* ActionQueue::createAction(ActionIdentifier ident) {
 }
 
 Action* ActionQueue::createAction(BatchAction* batch) {
-	return newd Action(editor, batch->getType());
+	return createAction(batch->getType());
 }
 
 BatchAction* ActionQueue::createBatch(ActionIdentifier ident) {
@@ -620,6 +620,9 @@ void ActionQueue::undo() {
 		current--;
 		BatchAction* batch = actions[current];
 		batch->undo();
+		if (batch->getType() == ACTION_CHANGE_PROPERTIES && editor.map.doChange()) {
+			g_gui.UpdateTitle();
+		}
 		g_luaScripts.emit("actionChange");
 	}
 }
@@ -629,6 +632,9 @@ void ActionQueue::redo() {
 		BatchAction* batch = actions[current];
 		batch->redo();
 		current++;
+		if (batch->getType() == ACTION_CHANGE_PROPERTIES && editor.map.doChange()) {
+			g_gui.UpdateTitle();
+		}
 		g_luaScripts.emit("actionChange");
 	}
 }

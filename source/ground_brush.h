@@ -19,6 +19,7 @@
 #define RME_GROUND_BRUSH_H
 
 #include "brush.h"
+#include <array>
 
 //=============================================================================
 
@@ -55,6 +56,7 @@ public:
 	bool isReRandomizable() const {
 		return randomize;
 	}
+	bool isSwimmingEdge(uint16_t id) const;
 
 	bool hasOuterZilchBorder() const {
 		return has_zilch_outer_border || optional_border;
@@ -81,6 +83,7 @@ protected: // Members
 	AutoBorder* optional_border;
 	bool use_only_optional; // If this is true, there will be no normal border under the gravel
 	bool randomize;
+	std::array<uint16_t, 12> swimming_edges;
 
 	struct SpecificCaseBlock {
 		SpecificCaseBlock() :

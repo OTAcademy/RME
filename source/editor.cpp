@@ -21,10 +21,12 @@
 #include "materials.h"
 #include "map.h"
 #include "complexitem.h"
+#include "house_door_id_plan.h"
 #include "settings.h"
 #include "gui.h"
 #include "map_display.h"
 #include "brush.h"
+#include "raw_brush.h"
 #include "ground_brush.h"
 #include "wall_brush.h"
 #include "table_brush.h"
@@ -176,7 +178,80 @@ void Editor::addAction(Action* action, int stacking_delay) {
 	g_gui.UpdateMenus();
 }
 
+void Editor::repairHouseDoorIDs(bool allDoors) {
+	struct DoorReference {
+		Position position;
+		size_t itemIndex;
+		HouseDoorIDEntry entry;
+	};
+
+	std::vector<DoorReference> doors;
+	for (MapIterator it = map.begin(); it != map.end(); ++it) {
+		TileLocation* location = *it;
+		Tile* tile = location ? location->get() : nullptr;
+		if (!tile || !tile->isHouseTile() || !map.houses.getHouse(tile->getHouseID())) {
+			continue;
+		}
+		for (size_t i = 0; i < tile->items.size(); ++i) {
+			Door* door = dynamic_cast<Door*>(tile->items[i]);
+			if (!door || !door->supportsHouseDoorID()) {
+				continue;
+			}
+			DoorType type = door->getDoorType();
+			doors.push_back({tile->getPosition(), i, {tile->getHouseID(), door->getDoorID(), allDoors || type == WALL_WINDOW || type == WALL_HATCH_WINDOW}});
+		}
+	}
+
+	std::sort(doors.begin(), doors.end(), [](const DoorReference& left, const DoorReference& right) {
+		return left.position == right.position ? left.itemIndex < right.itemIndex : left.position < right.position;
+	});
+	std::vector<HouseDoorIDEntry> entries;
+	entries.reserve(doors.size());
+	for (const DoorReference& door : doors) {
+		entries.push_back(door.entry);
+	}
+
+	std::vector<uint8_t> planned;
+	if (!planHouseDoorIDs(entries, planned)) {
+		g_gui.PopupDialog("House Door IDs", allDoors ? "At least one house has no free Door IDs. No IDs were changed." : "At least one house has no free Door IDs. Its IDs were not changed; the map will be saved as it is.", wxOK);
+		return;
+	}
+
+	size_t changed = 0;
+	for (size_t i = 0; i < doors.size(); ++i) {
+		if (doors[i].entry.doorId != planned[i]) {
+			++changed;
+		}
+	}
+	if (changed == 0) {
+		return;
+	}
+
+	if (g_gui.PopupDialog("House Door IDs", "Doors and windows in the same house need distinct Door IDs so their access lists work correctly. Duplicates can result from copying map areas.\n\nRepairing IDs can affect existing access lists; review them after the repair.\n\nRepair the IDs now?", wxYES | wxNO | wxNO_DEFAULT | wxICON_WARNING) != wxID_YES) {
+		return;
+	}
+
+	std::map<Position, Tile*> changedTiles;
+	for (size_t i = 0; i < doors.size(); ++i) {
+		if (doors[i].entry.doorId == planned[i]) {
+			continue;
+		}
+		Tile*& tile = changedTiles[doors[i].position];
+		if (!tile) {
+			tile = map.getTile(doors[i].position)->deepCopy(map);
+		}
+		Door* door = static_cast<Door*>(tile->items[doors[i].itemIndex]);
+		door->setDoorID(planned[i]);
+	}
+	Action* action = actionQueue->createAction(ACTION_CHANGE_PROPERTIES);
+	for (const auto& entry : changedTiles) {
+		action->addChange(newd Change(entry.second));
+	}
+	addAction(action);
+}
+
 void Editor::saveMap(FileName filename, bool showdialog) {
+	repairHouseDoorIDs();
 	std::string savefile = filename.GetFullPath().mb_str(wxConvUTF8).data();
 	bool save_as = false;
 	bool save_otgz = false;
@@ -866,9 +941,9 @@ void Editor::randomizeSelection() {
 
 	Action* action = actionQueue->createAction(ACTION_RANDOMIZE);
 	for (Tile* tile : selection) {
-		Tile* newTile = tile->deepCopy(map);
-		GroundBrush* groundBrush = newTile->getGroundBrush();
-		if (groundBrush && groundBrush->isReRandomizable()) {
+		GroundBrush* groundBrush = tile->getGroundBrush();
+		if (groundBrush && groundBrush->isReRandomizable() && (!tile->ground || !groundBrush->isSwimmingEdge(tile->ground->getID()))) {
+			Tile* newTile = tile->deepCopy(map);
 			groundBrush->draw(&map, newTile, nullptr);
 
 			Item* oldGround = tile->ground;
@@ -900,7 +975,7 @@ void Editor::randomizeMap(bool showdialog) {
 		ASSERT(tile);
 
 		GroundBrush* groundBrush = tile->getGroundBrush();
-		if (groundBrush) {
+		if (groundBrush && (!tile->ground || !groundBrush->isSwimmingEdge(tile->ground->getID()))) {
 			Item* oldGround = tile->ground;
 
 			uint16_t actionId, uniqueId;
@@ -1545,6 +1620,26 @@ void Editor::drawInternal(Position offset, bool alt, bool dodraw) {
 	}
 }
 
+bool Editor::drawWithHouseDoorIDs(Brush* brush, const PositionVector& positions, bool alt, bool dodraw) {
+	if (!dodraw || !g_settings.getInteger(Config::AUTO_ASSIGN_DOORID) ||
+		(!brush->isHouse() && !(brush->isRaw() && brush->asRaw()->getItemType() && brush->asRaw()->getItemType()->isDoor()))) {
+		return false;
+	}
+
+	BatchAction* batch = actionQueue->createBatch(ACTION_DRAW);
+	for (const Position& position : positions) {
+		TileLocation* location = map.createTileL(position);
+		Tile* tile = location->get();
+		Tile* new_tile = tile ? tile->deepCopy(map) : map.allocator(location);
+		brush->draw(&map, new_tile, &alt);
+		Action* action = actionQueue->createAction(batch);
+		action->addChange(newd Change(new_tile));
+		batch->addAndCommitAction(action);
+	}
+	addBatch(batch, 2);
+	return true;
+}
+
 void Editor::drawInternal(const PositionVector& tilestodraw, bool alt, bool dodraw) {
 	Brush* brush = g_gui.GetCurrentBrush();
 	if (!brush) {
@@ -1557,6 +1652,10 @@ void Editor::drawInternal(const PositionVector& tilestodraw, bool alt, bool dodr
 		return;
 	}
 #endif
+
+	if (drawWithHouseDoorIDs(brush, tilestodraw, alt, dodraw)) {
+		return;
+	}
 
 	Action* action = actionQueue->createAction(ACTION_DRAW);
 
@@ -1614,6 +1713,10 @@ void Editor::drawInternal(const PositionVector& tilestodraw, bool alt, bool dodr
 void Editor::drawInternal(const PositionVector& tilestodraw, PositionVector& tilestoborder, bool alt, bool dodraw) {
 	Brush* brush = g_gui.GetCurrentBrush();
 	if (!brush) {
+		return;
+	}
+
+	if (drawWithHouseDoorIDs(brush, tilestodraw, alt, dodraw)) {
 		return;
 	}
 

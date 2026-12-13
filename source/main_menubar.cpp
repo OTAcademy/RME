@@ -112,6 +112,7 @@ MainMenuBar::MainMenuBar(MainFrame* frame) :
 	MAKE_ACTION(EDIT_MONSTERS, wxITEM_NORMAL, OnMapEditMonsters);
 
 	MAKE_ACTION(CLEAR_INVALID_HOUSES, wxITEM_NORMAL, OnClearHouseTiles);
+	MAKE_ACTION(REPAIR_HOUSE_DOOR_IDS, wxITEM_NORMAL, OnRepairHouseDoorIDs);
 	MAKE_ACTION(CLEAR_MODIFIED_STATE, wxITEM_NORMAL, OnClearModifiedState);
 	MAKE_ACTION(MAP_REMOVE_ITEMS, wxITEM_NORMAL, OnMapRemoveItems);
 	MAKE_ACTION(MAP_REMOVE_CORPSES, wxITEM_NORMAL, OnMapRemoveCorpses);
@@ -418,6 +419,7 @@ void MainMenuBar::Update() {
 	EnableItem(MAP_REMOVE_CORPSES, is_local);
 	EnableItem(MAP_REMOVE_UNREACHABLE_TILES, is_local);
 	EnableItem(CLEAR_INVALID_HOUSES, is_local);
+	EnableItem(REPAIR_HOUSE_DOOR_IDS, is_local);
 	EnableItem(CLEAR_MODIFIED_STATE, is_local);
 
 	EnableItem(EDIT_TOWNS, is_local);
@@ -1491,6 +1493,14 @@ void MainMenuBar::OnClearHouseTiles(wxCommandEvent& WXUNUSED(event)) {
 	}
 
 	g_gui.RefreshView();
+}
+
+void MainMenuBar::OnRepairHouseDoorIDs(wxCommandEvent& WXUNUSED(event)) {
+	Editor* editor = g_gui.GetCurrentEditor();
+	if (editor) {
+		editor->repairHouseDoorIDs(true);
+		g_gui.RefreshView();
+	}
 }
 
 void MainMenuBar::OnClearModifiedState(wxCommandEvent& WXUNUSED(event)) {

@@ -23,6 +23,8 @@
 
 #include "items.h"
 #include "item.h"
+#include "item_id_ranges.h"
+#include "item_transform.h"
 
 ItemDatabase g_items;
 
@@ -94,6 +96,7 @@ ItemType::ItemType() :
 
 	alwaysOnTopOrder(0),
 	rotateTo(0),
+	transformUseTo(0),
 	border_alignment(BORDER_NONE) {
 	////
 }
@@ -848,7 +851,7 @@ bool ItemDatabase::loadItemFromGameXml(pugi::xml_node itemNode, int id) {
 			}
 
 			std::string typeValue = attribute.as_string();
-			to_lower_str(key);
+			to_lower_str(typeValue);
 			if (typeValue == "depot") {
 				it.type = ITEM_TYPE_DEPOT;
 			} else if (typeValue == "mailbox") {
@@ -947,6 +950,8 @@ bool ItemDatabase::loadItemFromGameXml(pugi::xml_node itemNode, int id) {
 			if ((attribute = itemAttributesNode.attribute("value"))) {
 				it.rotateTo = attribute.as_ushort();
 			}
+		} else if (key == "transformuseto") {
+			readItemTransformUseTo(itemAttributesNode.attribute("value"), it.transformUseTo);
 		} else if (key == "containersize") {
 			if ((attribute = itemAttributesNode.attribute("value"))) {
 				it.volume = attribute.as_ushort();
@@ -1035,23 +1040,25 @@ bool ItemDatabase::loadFromGameXml(const FileName& identifier, wxString& error, 
 			continue;
 		}
 
-		uint16_t fromId = 0;
-		uint16_t toId = 0;
-		if (const pugi::xml_attribute attribute = itemNode.attribute("id")) {
-			fromId = toId = attribute.as_ushort();
-		} else {
-			fromId = itemNode.attribute("fromid").as_ushort();
-			toId = itemNode.attribute("toid").as_ushort();
-		}
-
-		if (fromId == 0 || toId == 0) {
-			error = "Could not read item id from item node.";
+		std::vector<ItemIdRange> ranges;
+		if (!parseItemIdRanges(itemNode.attribute("id").as_string(),
+			itemNode.attribute("fromid").as_string(), itemNode.attribute("toid").as_string(), ranges)) {
+			error = wxString::Format("Could not read valid item ids from item node at offset %lld.",
+				static_cast<long long>(itemNode.offset_debug()));
 			return false;
 		}
 
-		for (uint16_t id = fromId; id <= toId; ++id) {
-			if (!loadItemFromGameXml(itemNode, id)) {
-				return false;
+		for (const ItemIdRange& range : ranges) {
+			if (range.first > range.last) {
+				warnings.push_back(wxString::Format("Skipped reversed item range %u-%u at offset %lld.",
+					static_cast<unsigned>(range.first), static_cast<unsigned>(range.last),
+					static_cast<long long>(itemNode.offset_debug())));
+				continue;
+			}
+			for (uint32_t id = range.first; id <= range.last; ++id) {
+				if (!loadItemFromGameXml(itemNode, id)) {
+					return false;
+				}
 			}
 		}
 	}

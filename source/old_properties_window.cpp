@@ -321,7 +321,7 @@ OldPropertiesWindow::OldPropertiesWindow(wxWindow* win_parent, const Map* map, c
 		if (door) {
 			subsizer->Add(newd wxStaticText(this, wxID_ANY, "Door ID"));
 			door_id_field = newd wxSpinCtrl(this, wxID_ANY, i2ws(door->getDoorID()), wxDefaultPosition, wxSize(-1, 20), wxSP_ARROW_KEYS, 0, 0xFF, door->getDoorID());
-			if (!edit_tile || !edit_tile->isHouseTile() || !door->isRealDoor()) {
+			if (!edit_tile || !edit_tile->isHouseTile() || !door->supportsHouseDoorID()) {
 				door_id_field->Disable();
 			}
 			subsizer->Add(door_id_field, wxSizerFlags(1).Expand());
@@ -745,20 +745,20 @@ void OldPropertiesWindow::OnClickOK(wxCommandEvent& WXUNUSED(event)) {
 			}
 			*/
 
-			if (door && g_settings.getInteger(Config::WARN_FOR_DUPLICATE_ID)) {
-				if (edit_tile && edit_tile->isHouseTile()) {
-					const House* house = edit_map->houses.getHouse(edit_tile->getHouseID());
-					if (house) {
-						Position pos = house->getDoorPositionByID(new_door_id);
-						if (pos == Position()) {
-							// Do nothing
-						} else if (pos != edit_tile->getPosition()) {
-							int ret = g_gui.PopupDialog(this, "Warning", "This doorid conflicts with another one in this house, are you sure you want to continue?", wxYES | wxNO);
-							if (ret == wxID_NO) {
-								return;
-							}
-						}
+			if (door && edit_tile && edit_tile->isHouseTile() && door->supportsHouseDoorID()) {
+				const House* house = edit_map->houses.getHouse(edit_tile->getHouseID());
+				if (house && house->isDoorIDTaken(new_door_id, edit_tile->getPosition(), door->getDoorID())) {
+					uint8_t replacement = house->getEmptyDoorID();
+					if (replacement == 0 && door->getDoorID() != 0 &&
+						!house->isDoorIDTaken(door->getDoorID(), edit_tile->getPosition(), door->getDoorID())) {
+						replacement = door->getDoorID();
 					}
+					if (replacement == 0) {
+						g_gui.PopupDialog(this, "Error", "This house has no free Door IDs.", wxOK);
+						return;
+					}
+					new_door_id = replacement;
+					g_gui.PopupDialog(this, "House Door IDs", wxString::Format("That Door ID is already in use. Door ID %u was assigned instead.", static_cast<unsigned>(replacement)), wxOK);
 				}
 			}
 

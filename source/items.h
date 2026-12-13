@@ -412,6 +412,7 @@ public:
 
 	int alwaysOnTopOrder;
 	uint16_t rotateTo;
+	uint16_t transformUseTo;
 	BorderType border_alignment;
 };
 

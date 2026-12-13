@@ -43,6 +43,10 @@
 #include "live_server.h"
 #include "lua/lua_script_manager.h"
 
+#ifdef RME_HEADLESS_INTEGRATION_TEST
+long rmeTestPopupDialog(const wxString& title, const wxString& text, long style);
+#endif
+
 #ifdef __WXOSX__
 	#include <AGL/agl.h>
 #endif
@@ -1072,6 +1076,9 @@ void GUI::SetLoadScale(int32_t from, int32_t to) {
 }
 
 bool GUI::SetLoadDone(int32_t done, const wxString& newMessage) {
+#ifdef RME_HEADLESS_INTEGRATION_TEST
+	return true;
+#else
 	if (done == 100) {
 		DestroyLoadBar();
 		return true;
@@ -1107,6 +1114,7 @@ bool GUI::SetLoadDone(int32_t done, const wxString& newMessage) {
 	}
 
 	return skip;
+#endif
 }
 
 void GUI::DestroyLoadBar() {
@@ -1341,6 +1349,9 @@ void GUI::SetTitle(wxString title) {
 }
 
 void GUI::UpdateTitle() {
+#ifdef RME_HEADLESS_INTEGRATION_TEST
+	return;
+#else
 	if (tabbook->GetTabCount() > 0) {
 		SetTitle(tabbook->GetCurrentTab()->GetTitle());
 		for (int idx = 0; idx < tabbook->GetTabCount(); ++idx) {
@@ -1351,11 +1362,16 @@ void GUI::UpdateTitle() {
 	} else {
 		SetTitle("");
 	}
+#endif
 }
 
 void GUI::UpdateMenus() {
+#ifdef RME_HEADLESS_INTEGRATION_TEST
+	return;
+#else
 	wxCommandEvent evt(EVT_UPDATE_MENUS);
 	g_gui.root->AddPendingEvent(evt);
+#endif
 }
 
 void GUI::ShowToolbar(ToolBarID id, bool show) {
@@ -1810,12 +1826,16 @@ void GUI::FillDoodadPreviewBuffer() {
 }
 
 long GUI::PopupDialog(wxWindow* parent, wxString title, wxString text, long style, wxString confisavename, uint32_t configsavevalue) {
+#ifdef RME_HEADLESS_INTEGRATION_TEST
+	return rmeTestPopupDialog(title, text, style);
+#else
 	if (text.empty()) {
 		return wxID_ANY;
 	}
 
 	wxMessageDialog dlg(parent, text, title, style);
 	return dlg.ShowModal();
+#endif
 }
 
 long GUI::PopupDialog(wxString title, wxString text, long style, wxString configsavename, uint32_t configsavevalue) {

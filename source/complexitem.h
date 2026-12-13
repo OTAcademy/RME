@@ -115,7 +115,7 @@ public:
 	// virtual bool readItemAttribute_OTMM(const IOMap& maphandle, OTMM_ItemAttribute attr, BinaryNode* node);
 
 	DoorType getDoorType() const;
-	bool isRealDoor() const;
+	bool supportsHouseDoorID() const;
 
 protected:
 	uint8_t doorId;

@@ -20,6 +20,8 @@
 #include "ground_brush.h"
 #include "items.h"
 #include "basemap.h"
+#include "item_id_ranges.h"
+#include "swimming_border.h"
 
 uint32_t GroundBrush::border_types[256];
 
@@ -122,6 +124,7 @@ GroundBrush::GroundBrush() :
 	optional_border(nullptr),
 	use_only_optional(false),
 	randomize(true),
+	swimming_edges{},
 	total_chance(0) {
 	////
 }
@@ -140,6 +143,10 @@ GroundBrush::~GroundBrush() {
 		delete borderBlock;
 	}
 	borders.clear();
+}
+
+bool GroundBrush::isSwimmingEdge(uint16_t id) const {
+	return id != 0 && std::find(swimming_edges.begin(), swimming_edges.end(), id) != swimming_edges.end();
 }
 
 bool GroundBrush::load(pugi::xml_node node, wxArrayString& warnings) {
@@ -193,6 +200,23 @@ bool GroundBrush::load(pugi::xml_node node, wxArrayString& warnings) {
 			ci.id = itemId;
 			ci.chance = total_chance;
 			border_items.push_back(ci);
+		} else if (childName == "swimming_edges") {
+			const char* names[] = { "n", "e", "s", "w", "cnw", "cne", "csw", "cse", "dnw", "dne", "dsw", "dse" };
+			std::array<uint16_t, 12> edges{};
+			for (size_t i = 0; i < edges.size(); ++i) {
+				uint16_t id = 0;
+				if (!parseItemId(childNode.attribute(names[i]).value(), id)) {
+					warnings.push_back("Invalid swimming edge '" + wxString::FromUTF8(names[i]) + "' for brush " + wxstr(getName()));
+					return false;
+				}
+				const ItemType& item = g_items[id];
+				if (!item.isGroundTile() || item.brush != this) {
+					warnings.push_back("Invalid swimming edge " + std::to_string(id) + " for brush " + wxstr(getName()));
+					return false;
+				}
+				edges[i] = id;
+			}
+			swimming_edges = edges;
 		} else if (childName == "optional") {
 			// Mountain border!
 			if (optional_border) {
@@ -708,6 +732,30 @@ void GroundBrush::doBorders(BaseMap* map, Tile* tile) {
 		neighbours[5] = { false, extractGroundBrushFromTile(map, x - 1, y + 1, z) };
 		neighbours[6] = { false, extractGroundBrushFromTile(map, x, y + 1, z) };
 		neighbours[7] = { false, extractGroundBrushFromTile(map, x + 1, y + 1, z) };
+	}
+
+	if (borderBrush && borderBrush->swimming_edges[0] && tile->ground) {
+		uint8_t land = 0;
+		const int8_t dx[] = { -1, 0, 1, -1, 1, -1, 0, 1 };
+		const int8_t dy[] = { -1, -1, -1, 0, 0, 1, 1, 1 };
+		for (int32_t i = 0; i < 8; ++i) {
+			GroundBrush* other = neighbours[i].second;
+			Tile* otherTile = nullptr;
+			if (!other && (dx[i] >= 0 || x > 0) && (dy[i] >= 0 || y > 0)) {
+				otherTile = map->getTile(x + dx[i], y + dy[i], z);
+			}
+			if ((otherTile && otherTile->ground) ||
+				(other && other != borderBrush && !other->friendOf(borderBrush) && !borderBrush->friendOf(other))) {
+				land |= static_cast<uint8_t>(1u << i);
+			}
+		}
+		uint16_t border = swimmingBorder(land, borderBrush->swimming_edges);
+		uint16_t current = tile->ground->getID();
+		if (border) {
+			tile->ground->setID(border);
+		} else if (std::find(borderBrush->swimming_edges.begin(), borderBrush->swimming_edges.end(), current) != borderBrush->swimming_edges.end()) {
+			tile->ground->setID(borderBrush->border_items.front().id);
+		}
 	}
 
 	static std::vector<const BorderBlock*> specificList;

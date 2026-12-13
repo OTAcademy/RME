@@ -99,6 +99,7 @@ public: // Functions
 	// Invalidates the action pointer
 	void addBatch(BatchAction* action, int stacking_delay = 0);
 	void addAction(Action* action, int stacking_delay = 0);
+	void repairHouseDoorIDs(bool allDoors = false);
 
 	// Selection
 	bool hasSelection() const {
@@ -132,6 +133,7 @@ public: // Functions
 	void undraw(const PositionVector& todraw, PositionVector& toborder, bool alt);
 
 protected:
+	bool drawWithHouseDoorIDs(Brush* brush, const PositionVector& positions, bool alt, bool dodraw);
 	void drawInternal(const Position offset, bool alt, bool dodraw);
 	void drawInternal(const PositionVector& posvec, bool alt, bool dodraw);
 	void drawInternal(const PositionVector& todraw, PositionVector& toborder, bool alt, bool dodraw);

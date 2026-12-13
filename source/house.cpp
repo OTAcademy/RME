@@ -156,14 +156,24 @@ void House::removeTile(Tile* tile) {
 	}
 }
 
-uint8_t House::getEmptyDoorID() const {
+uint8_t House::getEmptyDoorID(const Tile* pendingTile) const {
 	std::set<uint8_t> taken;
 	for (PositionList::const_iterator tile_iter = tiles.begin(); tile_iter != tiles.end(); ++tile_iter) {
+		if (pendingTile && *tile_iter == pendingTile->getPosition()) {
+			continue;
+		}
 		if (const Tile* tile = map->getTile(*tile_iter)) {
 			for (ItemVector::const_iterator item_iter = tile->items.begin(); item_iter != tile->items.end(); ++item_iter) {
 				if (Door* door = dynamic_cast<Door*>(*item_iter)) {
 					taken.insert(door->getDoorID());
 				}
+			}
+		}
+	}
+	if (pendingTile) {
+		for (Item* item : pendingTile->items) {
+			if (Door* door = dynamic_cast<Door*>(item)) {
+				taken.insert(door->getDoorID());
 			}
 		}
 	}
@@ -175,7 +185,34 @@ uint8_t House::getEmptyDoorID() const {
 			return i;
 		}
 	}
-	return 255;
+	return 0;
+}
+
+bool House::isDoorIDTaken(uint8_t id, const Position& position, uint8_t originalId) const {
+	if (id == 0) {
+		return false;
+	}
+	bool skippedOriginal = false;
+	for (const Position& tilePosition : tiles) {
+		const Tile* tile = map->getTile(tilePosition);
+		if (!tile) {
+			continue;
+		}
+		for (Item* item : tile->items) {
+			Door* door = dynamic_cast<Door*>(item);
+			if (!door) {
+				continue;
+			}
+			if (!skippedOriginal && tilePosition == position && door->getDoorID() == originalId) {
+				skippedOriginal = true;
+				continue;
+			}
+			if (door->getDoorID() == id) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 Position House::getDoorPositionByID(uint8_t id) const {

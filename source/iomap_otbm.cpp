@@ -319,19 +319,19 @@ DoorType Door::getDoorType() const {
 	return wb->getDoorTypeFromID(id);
 }
 
-bool Door::isRealDoor() const {
+bool Door::supportsHouseDoorID() const {
 	const DoorType& dt = getDoorType();
 	// doors with no wallbrush will appear as WALL_UNDEFINED
 	// this is for compatibility
-	return dt == WALL_UNDEFINED || dt == WALL_DOOR_NORMAL || dt == WALL_DOOR_LOCKED || dt == WALL_DOOR_QUEST || dt == WALL_DOOR_MAGIC || dt == WALL_DOOR_NORMAL_ALT;
+	return dt == WALL_UNDEFINED || dt == WALL_DOOR_NORMAL || dt == WALL_DOOR_LOCKED || dt == WALL_DOOR_QUEST || dt == WALL_DOOR_MAGIC || dt == WALL_DOOR_NORMAL_ALT || dt == WALL_WINDOW || dt == WALL_HATCH_WINDOW;
 }
 
 uint8_t Door::getDoorID() const {
-	return isRealDoor() ? doorId : 0;
+	return supportsHouseDoorID() ? doorId : 0;
 }
 
 void Door::setDoorID(uint8_t id) {
-	doorId = isRealDoor() ? id : 0;
+	doorId = supportsHouseDoorID() ? id : 0;
 }
 
 // ============================================================================

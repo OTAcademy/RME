@@ -21,6 +21,7 @@
 #include "carpet_brush.h"
 #include "creature_brush.h"
 #include "doodad_brush.h"
+#include "door_close.h"
 #include "ground_brush.h"
 #include "house_brush.h"
 #include "house_exit_brush.h"
@@ -364,6 +365,16 @@ void DoorBrush::switchDoor(Item* item) {
 		return;
 	}
 
+	if (!new_open) {
+		const uint16_t target = selectDoorCloseTarget(wb->door_items[wall_alignment], doortype,
+			g_items[item->getID()].transformUseTo,
+			[](uint16_t id) { return g_items[id].isOpen; });
+		if (target != 0) {
+			item->setID(target);
+		}
+		return;
+	}
+
 	uint16_t oppositeVariant = 0; // give locked/unlocked variant if preferred is unavailable
 	bool prefLocked = g_gui.HasDoorLocked();
 
@@ -540,12 +551,16 @@ void DoorBrush::draw(BaseMap* map, Tile* tile, void* parameter) {
 		if (g_settings.getInteger(Config::AUTO_ASSIGN_DOORID) && tile->isHouseTile()) {
 			Map* mmap = dynamic_cast<Map*>(map);
 			Door* door = dynamic_cast<Door*>(item);
-			if (mmap && door) {
+			if (mmap && door && door->getDoorID() == 0) {
 				House* house = mmap->houses.getHouse(tile->getHouseID());
 				ASSERT(house);
 				Map* real_map = dynamic_cast<Map*>(map);
 				if (real_map) {
-					door->setDoorID(house->getEmptyDoorID());
+					uint8_t doorId = house->getEmptyDoorID(tile);
+					if (doorId == 0 && door->supportsHouseDoorID()) {
+						g_gui.PopupDialog("Error", "This house has no free Door IDs. The item was left without one.", wxOK);
+					}
+					door->setDoorID(doorId);
 				}
 			}
 		}

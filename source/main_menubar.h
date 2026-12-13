@@ -167,6 +167,7 @@ namespace MenuBar {
 		// Show menu (custom overlays)
 		SHOW_CUSTOM_FIRST,
 		SHOW_CUSTOM_LAST = SHOW_CUSTOM_FIRST + 200, // Allow up to 200 custom show entries
+		REPAIR_HOUSE_DOOR_IDS,
 	};
 }
 
@@ -230,6 +231,7 @@ public:
 	void OnMapRemoveCorpses(wxCommandEvent& event);
 	void OnMapRemoveUnreachable(wxCommandEvent& event);
 	void OnClearHouseTiles(wxCommandEvent& event);
+	void OnRepairHouseDoorIDs(wxCommandEvent& event);
 	void OnClearModifiedState(wxCommandEvent& event);
 	void OnToggleAutomagic(wxCommandEvent& event);
 	void OnSelectionTypeChange(wxCommandEvent& event);
