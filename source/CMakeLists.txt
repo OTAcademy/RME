@@ -24,6 +24,7 @@ ${CMAKE_CURRENT_LIST_DIR}/dat_debug_view.h
 ${CMAKE_CURRENT_LIST_DIR}/dcbutton.h
 ${CMAKE_CURRENT_LIST_DIR}/definitions.h
 ${CMAKE_CURRENT_LIST_DIR}/doodad_brush.h
+${CMAKE_CURRENT_LIST_DIR}/door_close.h
 ${CMAKE_CURRENT_LIST_DIR}/editor.h
 ${CMAKE_CURRENT_LIST_DIR}/editor_tabs.h
 ${CMAKE_CURRENT_LIST_DIR}/extension.h
@@ -42,6 +43,8 @@ ${CMAKE_CURRENT_LIST_DIR}/iomap_otbm.h
 #${CMAKE_CURRENT_LIST_DIR}/iomap_otmm.h
 ${CMAKE_CURRENT_LIST_DIR}/item.h
 ${CMAKE_CURRENT_LIST_DIR}/item_attributes.h
+${CMAKE_CURRENT_LIST_DIR}/item_id_ranges.h
+${CMAKE_CURRENT_LIST_DIR}/item_transform.h
 ${CMAKE_CURRENT_LIST_DIR}/items.h
 ${CMAKE_CURRENT_LIST_DIR}/json.h
 ${CMAKE_CURRENT_LIST_DIR}/light_drawer.h
