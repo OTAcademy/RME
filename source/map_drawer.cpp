@@ -1645,7 +1645,7 @@ void MapDrawer::WriteTooltip(Item* item, std::ostringstream& stream, bool isHous
 
 	if (isHouseTile && item->isDoor()) {
 		if (Door* door = dynamic_cast<Door*>(item)) {
-			if (door->isRealDoor()) {
+			if (door->supportsHouseDoorID()) {
 				doorId = door->getDoorID();
 			}
 		}

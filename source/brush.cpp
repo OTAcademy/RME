@@ -551,12 +551,16 @@ void DoorBrush::draw(BaseMap* map, Tile* tile, void* parameter) {
 		if (g_settings.getInteger(Config::AUTO_ASSIGN_DOORID) && tile->isHouseTile()) {
 			Map* mmap = dynamic_cast<Map*>(map);
 			Door* door = dynamic_cast<Door*>(item);
-			if (mmap && door) {
+			if (mmap && door && door->getDoorID() == 0) {
 				House* house = mmap->houses.getHouse(tile->getHouseID());
 				ASSERT(house);
 				Map* real_map = dynamic_cast<Map*>(map);
 				if (real_map) {
-					door->setDoorID(house->getEmptyDoorID());
+					uint8_t doorId = house->getEmptyDoorID(tile);
+					if (doorId == 0 && door->supportsHouseDoorID()) {
+						g_gui.PopupDialog("Error", "This house has no free Door IDs. The item was left without one.", wxOK);
+					}
+					door->setDoorID(doorId);
 				}
 			}
 		}

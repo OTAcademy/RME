@@ -132,6 +132,8 @@ public: // Functions
 	void undraw(const PositionVector& todraw, PositionVector& toborder, bool alt);
 
 protected:
+	void repairHouseDoorIDs();
+	bool drawWithHouseDoorIDs(Brush* brush, const PositionVector& positions, bool alt, bool dodraw);
 	void drawInternal(const Position offset, bool alt, bool dodraw);
 	void drawInternal(const PositionVector& posvec, bool alt, bool dodraw);
 	void drawInternal(const PositionVector& todraw, PositionVector& toborder, bool alt, bool dodraw);

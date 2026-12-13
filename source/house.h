@@ -55,8 +55,9 @@ public:
 	Position getExit() const {
 		return exit;
 	}
-	uint8_t getEmptyDoorID() const;
+	uint8_t getEmptyDoorID(const Tile* pendingTile = nullptr) const;
 	Position getDoorPositionByID(uint8_t id) const;
+	bool isDoorIDTaken(uint8_t id, const Position& position, uint8_t originalId) const;
 
 private:
 	uint32_t id;
