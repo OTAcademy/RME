@@ -21,6 +21,7 @@
 #include "carpet_brush.h"
 #include "creature_brush.h"
 #include "doodad_brush.h"
+#include "door_close.h"
 #include "ground_brush.h"
 #include "house_brush.h"
 #include "house_exit_brush.h"
@@ -361,6 +362,16 @@ void DoorBrush::switchDoor(Item* item) {
 
 	DoorType doortype = wb->getDoorTypeFromID(item->getID());
 	if (doortype == WALL_UNDEFINED) {
+		return;
+	}
+
+	if (!new_open) {
+		const uint16_t target = selectDoorCloseTarget(wb->door_items[wall_alignment], doortype,
+			g_items[item->getID()].transformUseTo,
+			[](uint16_t id) { return g_items[id].isOpen; });
+		if (target != 0) {
+			item->setID(target);
+		}
 		return;
 	}
 

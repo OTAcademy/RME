@@ -23,6 +23,7 @@
 
 #include "items.h"
 #include "item.h"
+#include "item_transform.h"
 
 ItemDatabase g_items;
 
@@ -94,6 +95,7 @@ ItemType::ItemType() :
 
 	alwaysOnTopOrder(0),
 	rotateTo(0),
+	transformUseTo(0),
 	border_alignment(BORDER_NONE) {
 	////
 }
@@ -947,6 +949,8 @@ bool ItemDatabase::loadItemFromGameXml(pugi::xml_node itemNode, int id) {
 			if ((attribute = itemAttributesNode.attribute("value"))) {
 				it.rotateTo = attribute.as_ushort();
 			}
+		} else if (key == "transformuseto") {
+			readItemTransformUseTo(itemAttributesNode.attribute("value"), it.transformUseTo);
 		} else if (key == "containersize") {
 			if ((attribute = itemAttributesNode.attribute("value"))) {
 				it.volume = attribute.as_ushort();
